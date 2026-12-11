@@ -10,7 +10,8 @@
     <script src="sizer.js"></script>
     <!-- HatSizer data dashboard: measure people with a tape, let the camera measure them too, and fit
          the line between the two. Keeps numbers only (widths in mm, the tape value), never pictures.
-         Saves to public/data/hatsizer-calibration.json through the dev server; the live demo reads it. -->
+         Saves to data/calibration/hatsizer-calibration.json: "Save" through the portfolio's dev server,
+         or Export JSON anywhere else and commit the file there. The app reads it from that folder. -->
     <style>
       :root { --ink: #030303; --soft: #57534e; --faint: #a8a29e; --line: #e7e5e4; --bg: #f7f7f7; --card: #fff; --blue: #064aa7; --mag: #e30069; --orange: #ff4100; --ok: #0a7a3d; }
       * { box-sizing: border-box; }
@@ -272,8 +273,8 @@
         $("saved").textContent = "Saving…";
         try {
           const r = await fetch("/api/hatsizer-data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc()) });
-          $("saved").textContent = r.ok ? `Saved ${new Date().toLocaleTimeString()}: the live demo uses it now` : `Not saved: ${await r.text()}`;
-        } catch (e) { $("saved").textContent = "Not saved: run the dev server (npm run dev)"; }
+          $("saved").textContent = r.ok ? `Saved ${new Date().toLocaleTimeString()} to the sizerly repo: commit and push it there` : `Not saved: ${await r.text()}`;
+        } catch (e) { $("saved").textContent = "Save needs the portfolio's dev server: use Export JSON instead"; }
       };
       $("export").onclick = () => {
         const a = document.createElement("a");

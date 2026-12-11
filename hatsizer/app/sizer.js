@@ -118,11 +118,12 @@
     return frac ? `${whole} ${frac}` : String(whole);
   }
 
-  // The saved calibration: on the portfolio it's /data/…, in the sizerly repo it's ../data/calibration/…
+  // The saved calibration lives in this repo, next to the app (the portfolio serves the repo as-is)
   async function loadCalibration() {
-    for (const url of ["/data/hatsizer-calibration.json", "../data/calibration/hatsizer-calibration.json"]) {
-      try { const r = await fetch(url, { cache: "no-store" }); if (r.ok) return await r.json(); } catch (e) {}
-    }
+    try {
+      const r = await fetch("../data/calibration/hatsizer-calibration.json", { cache: "no-store" });
+      if (r.ok) return await r.json();
+    } catch (e) {}
     return null;
   }
 
