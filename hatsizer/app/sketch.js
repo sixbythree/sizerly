@@ -1,5 +1,5 @@
 // HatSizer, as shown in the portfolio (/mocks/roles → HatSizer → Try it out).
-// Copied from ~/GitHub/nyu/semester 2/mlcc/hatsizer/scrap.js, the version in the demo video, with eight fixes:
+// Copied from ~/GitHub/nyu/semester 2/mlcc/hatsizer/scrap.js, the version in the demo video, with nine fixes:
 //   1. Hand points are scaled to the 640×480 feed the gesture model was trained on (the app runs
 //      the camera at 1280×960, so every point came in twice too big and gestures misfired).
 //   2. A gesture stops when the hand leaves the frame (it used to keep going, e.g. kept pixelating).
@@ -10,6 +10,7 @@
 //   7. A fist or open hand really changes the pixel size (the buffer is rebuilt when pixelScale changes, as in sketch.js).
 //   8. (Dec 2026) A real size: the iris works as a ruler (sizer.js), calibrated with tape measurements in dash.html.
 //      Replaces the old regression model's guess and the ~55 cm placeholder.
+//   9. Runs on WebGL instead of WebGPU.
 let w, h;
 let video;
 let faceMesh;
@@ -45,6 +46,9 @@ let classifying = false;
 let labelHP = "";
 
 function preload() {
+  // fix 9: WebGL, not WebGPU (on WebGPU Chrome can fail to read camera frames, and ml5's neural network
+  // doesn't support it, as the class examples note)
+  ml5.setBackend("webgl");
   // Load the faceMesh model from ml5.js
   // fix 8: refineLandmarks adds the irises (points 468–477), which sizer.js uses as a ruler
   faceMesh = ml5.faceMesh({ maxFaces: 2, flipped: false, refineLandmarks: true });

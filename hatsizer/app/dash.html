@@ -147,11 +147,18 @@
           const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: "user" }, audio: false });
           video.srcObject = stream;
           await video.play();
+          // The face model reads the picture's size from these attributes (p5 sets them in the app;
+          // a plain <video> leaves them 0, and then no face is ever found). CSS still sizes it on screen.
+          video.width = video.videoWidth;
+          video.height = video.videoHeight;
         } catch (e) {
           $("status").textContent = "No camera: allow camera access and reload";
           return;
         }
         $("status").textContent = "Loading the face model…";
+        // WebGL, not WebGPU: on WebGPU, Chrome can fail to read frames from the video ("importExternalTexture")
+        // and the model then never finds a face
+        try { await ml5.setBackend("webgl"); } catch (e) {}
         const fm = ml5.faceMesh({ maxFaces: 1, refineLandmarks: true, flipped: false }, () => {
           $("status").textContent = "Looking for a face…";
           fm.detectStart(video, gotFaces);
