@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <!-- The gesture guide copies Sammy's May 2025 screen recording, except Multi-Color reads "Four fingers up"
+         (the original said Rock on) because the model was trained on four raised fingers.
+         HatSizer as in the demo video (scrap.js in ~/GitHub/nyu/semester 2/mlcc/hatsizer). The portfolio
+         shows it at the video's window size (648×1152), scaled and cropped exactly like the video. -->
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.11.5/lib/p5.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.3/addons/p5.sound.min.js"></script>
+    <script src="https://unpkg.com/ml5@1.2.1/dist/ml5.min.js"></script>
+    <script src="sizer.js"></script>
+    <link rel="stylesheet" type="text/css" href="style.css" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HatSizer</title>
+    <style>
+      /* The sizes the recorded version used, measured off the video (an 864×1536 window at 1.5×) */
+      h1 { font-size: 2em; margin: 0.67em 0 0.1em; }
+      .select-wrapper { margin-bottom: 2px; }
+      .select-wrapper, select { font-size: 0.6rem; }
+      #step1 button, #step3 button { font-size: 0.6rem; }
+      .keys p { margin: 2em 0; font-size: 1.2rem; }
+      .estimate { font-size: 0.6rem; margin: 0.6rem 0; }
+      /* The guide as in Sammy's May 2025 recording: a pale panel, emoji + gesture on the left, the mode on the right */
+      #instructions { width: 84vw; box-sizing: border-box; margin: 2.2rem auto 0.4rem; padding: 2.6rem 1.6rem 2rem; background: #F5E4B9; border-radius: 0.5rem; display: flex; flex-direction: column; align-items: center; }
+      #instructions h2 { font-size: 3rem; margin: 0 0 1.6rem; }
+      .gestures { display: grid; grid-template-columns: auto auto; column-gap: 1.6rem; row-gap: 0.55rem; text-align: left; font-size: 1.75rem; white-space: nowrap; line-height: 1.3; }
+      .gestures dt { font-weight: 700; margin: 0; }
+      .gestures dt span { display: inline-block; width: 1.5em; font-size: 0.85em; }
+      .gestures dd { margin: 0; }
+      .gestures .key { font-family: ui-monospace, Menlo, monospace; font-weight: 400; }
+      #instructions .back { margin-top: 1.6rem; font-size: 0.8rem; }
+      .keys-row { display: flex; gap: 0.4rem; justify-content: center; }
+      #countdown { font-size: 6rem; font-weight: bold; }
+      .scan-container { position: relative; margin-bottom: 0.4rem; border-width: 3px; }
+      #nocam { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2rem; font-size: 14px; line-height: 1.4; }
+    </style>
+  </head>
+  <body>
+    <div class="content">
+      <main></main>
+      <h1>HatSizer</h1>
+
+      <div class="select-wrapper">
+        <label for="modeSelect">🎨 Pixelation Mode:</label>
+        <select id="modeSelect" onchange="pixelMode = this.value">
+          <option value="Full-color">Full color</option>
+          <option value="2-color">2-color</option>
+          <option value="3-color">3-color</option>
+          <option value="Multi-color" selected>Multi-color</option>
+        </select>
+      </div>
+
+      <div id="step1">
+        <div id="canvas-wrapper" class="scan-container">
+          <p id="nocam" class="hidden">The camera didn't start. Allow camera access for this page, or close other apps using it, then reload.</p>
+        </div>
+        <div class="keys-row">
+          <button onclick="startScan(); captureSnapshot();">Start Scan</button>
+          <button onclick="toggleGestures()">Gestures</button>
+        </div>
+        <div class="keys">
+          <p>Press I to show instructions</p>
+          <p>Press S to Start Scan</p>
+          <p>Press R to Reset Scan</p>
+        </div>
+      </div>
+
+      <div id="instructions" class="hidden">
+        <h2>🤙 Gestures</h2>
+        <dl class="gestures">
+          <dt><span>☝️</span>One finger up</dt><dd>Full Color Mode</dd>
+          <dt><span>✌️</span>Two fingers up</dt><dd>2-Color Mode</dd>
+          <dt><span>👌</span>Three fingers up</dt><dd>3-Color Mode</dd>
+          <dt><span>🖖</span>Four fingers up</dt><dd>Multi-Color Mode</dd>
+          <dt><span>🖐️</span>Open hand</dt><dd>No Pixelation</dd>
+          <dt><span>✊</span>Closed hand</dt><dd>Total Pixelation</dd>
+          <dt class="key">(S)</dt><dd>Start Scan</dd>
+          <dt class="key">(I)</dt><dd>Show/Hide Instructions</dd>
+        </dl>
+        <button class="back" onclick="toggleGestures()">Back to the scan</button>
+      </div>
+
+      <div id="countdown" class="hidden"></div>
+
+      <div id="step2" class="hidden">
+        <p class="analyzing">Analyzing...</p>
+        <div class="spinner"></div>
+      </div>
+
+      <div id="step3" class="hidden mt-6">
+        <div class="result-snapshot">
+          <canvas id="snapshot" class="pixelated"></canvas>
+          <div id="myHatSize" class="result-label">~55 cm</div>
+          <div class="hat-overlay-wrapper"></div>
+        </div>
+        <h2 class="estimate">🧢 You are probably a Medium</h2>
+        <button onclick="resetScan()">New Scan</button>
+      </div>
+
+      <div id="confetti"></div>
+      <video id="webcam" autoplay playsinline style="display: none"></video>
+      <script src="sketch.js"></script>
+      <script>
+        // The button does what the I key does; Back returns to the scan
+        function toggleGestures() {
+          document.getElementById("step1").classList.toggle("hidden");
+          document.getElementById("instructions").classList.toggle("hidden");
+        }
+      </script>
+    </div>
+  </body>
+</html>

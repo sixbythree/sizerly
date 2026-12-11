@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>HatSizer data | Samuel Oge</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <script src="https://unpkg.com/ml5@1.2.1/dist/ml5.min.js"></script>
+    <script src="sizer.js"></script>
+    <!-- HatSizer data dashboard: measure people with a tape, let the camera measure them too, and fit
+         the line between the two. Keeps numbers only (widths in mm, the tape value), never pictures.
+         Saves to public/data/hatsizer-calibration.json through the dev server; the live demo reads it. -->
+    <style>
+      :root { --ink: #030303; --soft: #57534e; --faint: #a8a29e; --line: #e7e5e4; --bg: #f7f7f7; --card: #fff; --blue: #064aa7; --mag: #e30069; --orange: #ff4100; --ok: #0a7a3d; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; font-size: 14px; }
+      header { display: flex; align-items: baseline; justify-content: space-between; padding: 24px 32px 0; }
+      h1 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
+      header p { margin: 0; color: var(--faint); font-size: 13px; }
+      main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(360px, 1fr); gap: 24px; padding: 20px 32px 48px; }
+      @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+      .card + .card { margin-top: 16px; }
+      h2 { margin: 0 0 14px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+      /* Camera: mirrored like a mirror, overlay drawn on top */
+      .cam { position: relative; border-radius: 12px; overflow: hidden; background: #111; aspect-ratio: 16 / 9; }
+      .cam video, .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+      .cam .status { position: absolute; left: 12px; top: 12px; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; background: rgba(0, 0, 0, 0.6); color: #fff; }
+      .cam .status.ok { background: var(--ok); }
+      .cam .ring { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--mag); width: 0; transition: width 0.1s linear; }
+      .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+      .stat { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+      .stat b { display: block; font-size: 22px; font-weight: 400; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+      .stat span { color: var(--faint); font-size: 12px; }
+      .stat.hero { background: #fdca5c; border-color: #fdca5c; }
+      .stat.hero span { color: #5a4a1c; }
+      /* Form */
+      .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+      label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--soft); }
+      input[type="text"], input[type="number"] { font: inherit; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; width: 140px; background: #fff; }
+      .unit { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+      .unit button { border: 0; background: #fff; padding: 9px 11px; font: inherit; cursor: pointer; color: var(--soft); }
+      .unit button.on { background: var(--ink); color: #fff; }
+      button.primary, button.ghost { font: inherit; font-weight: 500; border-radius: 999px; padding: 10px 18px; cursor: pointer; border: 1px solid var(--ink); }
+      button.primary { background: var(--ink); color: #fff; }
+      button.primary:disabled { opacity: 0.35; cursor: default; }
+      button.ghost { background: #fff; color: var(--ink); }
+      .hint { color: var(--faint); font-size: 12px; margin: 10px 0 0; line-height: 1.5; }
+      /* Table */
+      table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+      th { text-align: left; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); font-weight: 600; padding: 0 8px 8px; border-bottom: 1px solid var(--line); }
+      td { padding: 9px 8px; border-bottom: 1px solid var(--line); }
+      td.n, th.n { text-align: right; }
+      td .x { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 16px; padding: 0 4px; }
+      td .x:hover { color: var(--mag); }
+      .good { color: var(--ok); } .bad { color: var(--mag); }
+      .empty { color: var(--faint); padding: 18px 8px; }
+      /* Model */
+      .model { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+      svg.plot { width: 100%; height: auto; display: block; }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+      .saved { color: var(--faint); font-size: 12px; align-self: center; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>HatSizer · data</h1>
+      <p>Iris as ruler: 1 iris ≈ 11.7 mm. Numbers only, no pictures are kept.</p>
+    </header>
+    <main>
+      <section>
+        <div class="card">
+          <h2>Camera</h2>
+          <div class="cam">
+            <video id="video" playsinline muted></video>
+            <canvas id="overlay"></canvas>
+            <div class="status" id="status">Starting the camera…</div>
+            <div class="ring" id="ring"></div>
+          </div>
+          <div class="stats">
+            <div class="stat"><b id="s-iris">–</b><span>iris, px</span></div>
+            <div class="stat"><b id="s-face">–</b><span>face width, mm</span></div>
+            <div class="stat"><b id="s-temple">–</b><span>temple width, mm</span></div>
+            <div class="stat hero"><b id="s-size">–</b><span id="s-size-l">estimate</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Add a person</h2>
+          <div class="row">
+            <label>Name or initials<input type="text" id="name" placeholder="e.g. SO" /></label>
+            <label>Tape measurement<input type="number" id="tape" step="0.1" placeholder="56.5" /></label>
+            <div class="unit" id="unit"><button class="on" data-u="cm">cm</button><button data-u="in">in</button></div>
+            <button class="primary" id="capture" disabled>Capture</button>
+          </div>
+          <p class="hint">Measure around the head where a hat sits: just above the eyebrows and ears, tape level all the way round. Then sit facing the camera, about an arm’s length away, and press Capture: it keeps 60 good frames (about 3 seconds) and takes the middle value.</p>
+        </div>
+      </section>
+      <section>
+        <div class="card">
+          <h2>People</h2>
+          <table>
+            <thead><tr><th>Who</th><th class="n">Tape</th><th class="n">Face mm</th><th class="n">Temple mm</th><th class="n">Predicted</th><th class="n">Off by</th><th></th></tr></thead>
+            <tbody id="people"></tbody>
+          </table>
+          <p class="hint">“Predicted” leaves that person out and fits the model on everyone else, so it shows how the sizer would do on someone new.</p>
+        </div>
+        <div class="card">
+          <h2>Model</h2>
+          <div class="model">
+            <div class="stat"><b id="m-formula">–</b><span id="m-kind">formula</span></div>
+            <div class="stat"><b id="m-err">–</b><span>typical error (leave-one-out)</span></div>
+          </div>
+          <svg class="plot" id="plot" viewBox="0 0 400 240" aria-label="Tape measurement against measured width, one dot per person"></svg>
+          <div class="actions">
+            <button class="primary" id="save">Save to the site</button>
+            <button class="ghost" id="export">Export JSON</button>
+            <button class="ghost" id="import">Import</button>
+            <input type="file" id="file" accept="application/json" hidden />
+            <span class="saved" id="saved"></span>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const S = window.Sizer;
+      const $ = (id) => document.getElementById(id);
+      const video = $("video"), canvas = $("overlay"), ctx = canvas.getContext("2d");
+      const STORE = "hatsizer-dash-v1", FRAMES = 60;
+      let people = [], model = S.fit([]), unit = "cm", latest = null, recent = [], capture = null;
+
+      // ── Data: this browser keeps a copy; the site file is the shared one ──
+      const persist = () => localStorage.setItem(STORE, JSON.stringify(people));
+      async function load() {
+        const local = JSON.parse(localStorage.getItem(STORE) || "null");
+        let site = null;
+        site = await S.loadCalibration();
+        people = local || (site && site.people) || [];
+        refresh();
+      }
+      const doc = () => ({ v: 1, irisMM: S.IRIS_MM, updated: new Date().toISOString(), model, people });
+
+      // ── Camera + FaceMesh with irises ──
+      async function start() {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: "user" }, audio: false });
+          video.srcObject = stream;
+          await video.play();
+        } catch (e) {
+          $("status").textContent = "No camera: allow camera access and reload";
+          return;
+        }
+        $("status").textContent = "Loading the face model…";
+        const fm = ml5.faceMesh({ maxFaces: 1, refineLandmarks: true, flipped: false }, () => {
+          $("status").textContent = "Looking for a face…";
+          fm.detectStart(video, gotFaces);
+        });
+      }
+
+      function gotFaces(results) {
+        const m = results.length ? S.measure(results[0]) : null;
+        latest = m;
+        draw(m);
+        if (m && m.ok) { recent.push(m); if (recent.length > 20) recent.shift(); }
+        else if (!m) recent = [];
+        // Live numbers: a short rolling median so they don't flicker
+        const live = S.summarise(recent);
+        $("s-iris").textContent = m ? m.irisPx.toFixed(1) : "–";
+        $("s-face").textContent = live ? live.faceMM.toFixed(1) : "–";
+        $("s-temple").textContent = live ? live.templeMM.toFixed(1) : "–";
+        if (live) {
+          const cm = S.predict(model, live);
+          $("s-size").textContent = `${S.hatSize(cm)}`;
+          $("s-size-l").textContent = `estimate · ${cm.toFixed(1)} cm`;
+        } else { $("s-size").textContent = "–"; $("s-size-l").textContent = "estimate"; }
+        const st = $("status");
+        st.classList.toggle("ok", !!(m && m.ok));
+        st.textContent = !m ? "Looking for a face…" : m.ok ? (capture ? `Capturing ${capture.frames.length}/${FRAMES}` : "Good: hold still") : m.issues[0];
+        if (capture) {
+          if (m && m.ok) capture.frames.push(m);
+          $("ring").style.width = (capture.frames.length / FRAMES) * 100 + "%";
+          if (capture.frames.length >= FRAMES) finishCapture();
+        }
+        $("capture").disabled = !!capture || !m;
+      }
+
+      // Overlay: face and temple width lines, iris circles (drawn in video pixels, mirrored by CSS)
+      function draw(m) {
+        const w = video.videoWidth, h = video.videoHeight;
+        if (canvas.width !== w) { canvas.width = w; canvas.height = h; }
+        ctx.clearRect(0, 0, w, h);
+        if (!m) return;
+        const col = m.ok ? "#22c55e" : "#ff4100";
+        ctx.lineWidth = Math.max(2, w / 500);
+        const line = ([a, b], c) => { ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); [a, b].forEach((p) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p.x, p.y, ctx.lineWidth * 2, 0, 7); ctx.fill(); }); };
+        line(m.points.face, col);
+        line(m.points.temple, "#e30069");
+        m.points.iris.forEach((p, i) => { ctx.strokeStyle = "#064aa7"; ctx.beginPath(); ctx.arc(p.x, p.y, m.points.irisPx[i] / 2, 0, 7); ctx.stroke(); });
+      }
+
+      // ── Capture one person ──
+      const toCm = (v) => (unit === "in" ? v * 2.54 : v);
+      $("capture").onclick = () => {
+        const tape = toCm(parseFloat($("tape").value));
+        if (!(tape >= 40 && tape <= 70)) { $("tape").focus(); alert("Enter the tape measurement first (40–70 cm, or 16–27 in)."); return; }
+        capture = { name: $("name").value.trim() || `Person ${people.length + 1}`, tapeCm: Math.round(tape * 10) / 10, frames: [] };
+      };
+      function finishCapture() {
+        const s = S.summarise(capture.frames);
+        if (s) people.push({ id: Date.now().toString(36), name: capture.name, tapeCm: capture.tapeCm, at: new Date().toISOString(), ...round(s) });
+        capture = null;
+        $("ring").style.width = "0";
+        $("name").value = ""; $("tape").value = "";
+        persist(); refresh();
+      }
+      const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v]));
+
+      $("unit").onclick = (e) => {
+        const b = e.target.closest("button"); if (!b) return;
+        unit = b.dataset.u;
+        [...$("unit").children].forEach((x) => x.classList.toggle("on", x === b));
+        $("tape").placeholder = unit === "in" ? "22.25" : "56.5";
+      };
+
+      // ── Table, model, plot ──
+      function refresh() {
+        model = S.fit(people);
+        const tb = $("people");
+        if (!people.length) tb.innerHTML = `<tr><td class="empty" colspan="7">No one yet. Measure someone with a tape, then capture them.</td></tr>`;
+        else tb.innerHTML = people.map((p, i) => {
+          const others = people.filter((_, j) => j !== i);
+          const pred = others.length ? S.predict(S.fit(others), p) : null;
+          const off = pred == null ? null : pred - p.tapeCm;
+          const cls = off == null ? "" : Math.abs(off) <= 1 ? "good" : Math.abs(off) > 2 ? "bad" : "";
+          return `<tr><td>${esc(p.name)}</td><td class="n">${p.tapeCm.toFixed(1)}</td><td class="n">${p.faceMM.toFixed(1)}</td><td class="n">${p.templeMM.toFixed(1)}</td>
+            <td class="n">${pred == null ? "–" : pred.toFixed(1)}</td><td class="n ${cls}">${off == null ? "–" : (off > 0 ? "+" : "") + off.toFixed(1)}</td>
+            <td class="n"><button class="x" data-i="${i}" aria-label="Remove ${esc(p.name)}">×</button></td></tr>`;
+        }).join("");
+        const f = model.feature === "faceMM" ? "face" : "temple";
+        $("m-formula").textContent = model.kind === "line" ? `${model.a.toFixed(3)} × ${f} ${model.b >= 0 ? "+" : "−"} ${Math.abs(model.b).toFixed(1)}` : `${model.a.toFixed(3)} × ${f}`;
+        $("m-kind").textContent = model.n ? `cm from ${f} width (mm), ${model.kind === "line" ? "straight line" : "ratio"}, ${model.n} ${model.n === 1 ? "person" : "people"}` : "starting guess, no one measured yet";
+        $("m-err").textContent = model.looMAE == null ? "–" : `± ${model.looMAE.toFixed(1)} cm`;
+        plot();
+      }
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      $("people").onclick = (e) => {
+        const b = e.target.closest(".x"); if (!b) return;
+        const p = people[+b.dataset.i];
+        if (!confirm(`Remove ${p.name}?`)) return;
+        people.splice(+b.dataset.i, 1); persist(); refresh();
+      };
+
+      // Tape (y) against the model's width (x), with the fitted line
+      function plot() {
+        const svg = $("plot"), W = 400, H = 240, P = { l: 40, r: 12, t: 12, b: 30 };
+        const key = model.feature, xs = people.map((p) => p[key]), ys = people.map((p) => p.tapeCm);
+        const x0 = Math.min(...xs, 120) - 5, x1 = Math.max(...xs, 160) + 5, y0 = Math.min(...ys, 52) - 1, y1 = Math.max(...ys, 60) + 1;
+        const X = (v) => P.l + ((v - x0) / (x1 - x0)) * (W - P.l - P.r), Y = (v) => H - P.b - ((v - y0) / (y1 - y0)) * (H - P.t - P.b);
+        let g = `<rect x="${P.l}" y="${P.t}" width="${W - P.l - P.r}" height="${H - P.t - P.b}" fill="#fafaf9"/>`;
+        for (let v = Math.ceil(y0); v <= y1; v += 2) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e7e5e4"/><text x="${P.l - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="#a8a29e">${v}</text>`;
+        for (let v = Math.ceil(x0 / 10) * 10; v <= x1; v += 10) g += `<text x="${X(v)}" y="${H - P.b + 16}" font-size="10" text-anchor="middle" fill="#a8a29e">${v}</text>`;
+        g += `<text x="${W - P.r}" y="${H - 4}" font-size="10" text-anchor="end" fill="#78716c">${key === "faceMM" ? "face" : "temple"} width, mm</text>`;
+        g += `<text x="4" y="${P.t + 8}" font-size="10" fill="#78716c">cm</text>`;
+        g += `<clipPath id="plot-area"><rect x="${P.l}" y="${P.t}" width="${W - P.l - P.r}" height="${H - P.t - P.b}"/></clipPath>`;
+        g += `<line clip-path="url(#plot-area)" x1="${X(x0)}" y1="${Y(S.predict(model, { [key]: x0 }))}" x2="${X(x1)}" y2="${Y(S.predict(model, { [key]: x1 }))}" stroke="#064aa7" stroke-width="2" stroke-dasharray="${model.n ? "" : "4 4"}"/>`;
+        people.forEach((p) => (g += `<circle cx="${X(p[key])}" cy="${Y(p.tapeCm)}" r="5" fill="#e30069"><title>${esc(p.name)}: ${p.tapeCm} cm</title></circle>`));
+        svg.innerHTML = g;
+      }
+
+      // ── Save / export / import ──
+      $("save").onclick = async () => {
+        $("saved").textContent = "Saving…";
+        try {
+          const r = await fetch("/api/hatsizer-data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc()) });
+          $("saved").textContent = r.ok ? `Saved ${new Date().toLocaleTimeString()}: the live demo uses it now` : `Not saved: ${await r.text()}`;
+        } catch (e) { $("saved").textContent = "Not saved: run the dev server (npm run dev)"; }
+      };
+      $("export").onclick = () => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(doc(), null, 2)], { type: "application/json" }));
+        a.download = `hatsizer-calibration-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+      };
+      $("import").onclick = () => $("file").click();
+      $("file").onchange = async () => {
+        const f = $("file").files[0]; if (!f) return;
+        try {
+          const d = JSON.parse(await f.text());
+          const add = (d.people || []).filter((p) => typeof p.tapeCm === "number" && typeof p.faceMM === "number" && !people.some((q) => q.id === p.id));
+          people.push(...add); persist(); refresh();
+          $("saved").textContent = `Imported ${add.length}`;
+        } catch (e) { $("saved").textContent = "That isn't a HatSizer file"; }
+        $("file").value = "";
+      };
+
+      load();
+      start();
+    </script>
+  </body>
+</html>
