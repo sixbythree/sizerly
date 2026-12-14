@@ -14,6 +14,9 @@
 //  10. (Dec 2026) Opened as app/?wait, it loads its models but leaves the camera off until the page
 //      that embeds it sends {hatsizer: "start"}. The portfolio preloads it this way while its video
 //      plays, so "Try it" starts at once, and nobody gets a camera prompt they didn't ask for.
+//  11. (Dec 2026) An opening covers the first choppy seconds while the camera and trackers warm up:
+//      the HatSizer by sizerly logo, then the gestures guide for at least 3 seconds, then it fades
+//      into the app once the camera has played a second and face tracking has run smoothly.
 let w, h;
 let video;
 let faceMesh;
@@ -126,6 +129,34 @@ function startCamera() {
   faceMesh.detectStart(video, gotFaces);
   handPose.detectStart(video, gotHands);
   setTimeout(updatePixelBuffer, 500);
+  playIntro();
+}
+
+// fix 11: the opening. Times in ms
+const INTRO_LOGO = 1800;  // the logo animation
+const INTRO_GUIDE = 3000; // the gestures guide, at least this long
+const INTRO_MAX = 15000;  // fade out by now whatever happens (the no-camera message is behind it)
+let faceRuns = 0, playingAt = 0;
+function playIntro() {
+  const intro = document.getElementById("intro");
+  const guide = document.getElementById("instructions").cloneNode(true);
+  guide.removeAttribute("id");
+  guide.id = "instructions-intro";
+  guide.classList.remove("hidden");
+  intro.querySelector(".guide").append(guide);
+  intro.classList.remove("hidden");
+  video.elt.addEventListener("playing", () => { playingAt = millis(); faceRuns = 0; }, { once: true });
+  const t0 = millis();
+  setTimeout(() => intro.classList.add("guiding"), INTRO_LOGO);
+  const check = () => {
+    const now = millis();
+    const smooth = playingAt && now - playingAt > 1000 && faceRuns >= 15;
+    if ((now - t0 >= INTRO_LOGO + INTRO_GUIDE && smooth) || now - t0 >= INTRO_MAX) {
+      intro.classList.add("gone");
+      setTimeout(() => intro.remove(), 700);
+    } else setTimeout(check, 200);
+  };
+  check();
 }
 
 function draw() {
@@ -339,6 +370,7 @@ function resetScan() {
 // }
 
 function gotFaces(results) {
+  faceRuns++; // fix 11: the opening waits for tracking to run smoothly
   faces = results;
   // fix 8: measure the head on every good frame (the May 2025 regression model had nothing to learn
   // from, see sizer.js); the last couple of seconds of good frames make the result
