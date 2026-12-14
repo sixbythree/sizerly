@@ -11,6 +11,9 @@
 //   8. (Dec 2026) A real size: the iris works as a ruler (sizer.js), calibrated with tape measurements in dash.html.
 //      Replaces the old regression model's guess and the ~55 cm placeholder.
 //   9. Runs on WebGL instead of WebGPU.
+//  10. (Dec 2026) Opened as app/?wait, it loads its models but leaves the camera off until the page
+//      that embeds it sends {hatsizer: "start"}. The portfolio preloads it this way while its video
+//      plays, so "Try it" starts at once, and nobody gets a camera prompt they didn't ask for.
 let w, h;
 let video;
 let faceMesh;
@@ -45,6 +48,16 @@ let classifier;
 let classifying = false;
 let labelHP = "";
 
+// fix 10: ?wait holds the camera until the embedding page asks. The message can arrive before the
+// models finish loading, so it's remembered here and acted on in setup()
+const waitForStart = new URLSearchParams(location.search).has("wait");
+let startAsked = false;
+window.addEventListener("message", (e) => {
+  if (e.source !== window.parent || e.data?.hatsizer !== "start" || startAsked) return;
+  startAsked = true;
+  if (overlay) startCamera(); // setup() has run: start now
+});
+
 function preload() {
   // fix 9: WebGL, not WebGPU (on WebGPU Chrome can fail to read camera frames, and ml5's neural network
   // doesn't support it, as the class examples note)
@@ -60,19 +73,8 @@ function setup() {
   w = wrapper.elt.offsetWidth;
   h = wrapper.elt.offsetHeight;
   createCanvas(w, h).parent("canvas-wrapper");
-  video = createCapture(VIDEO);
-  video.size(1280, 960);
-  video.hide();
   // fix 3: start in the mode the menu shows
   pixelMode = document.getElementById("modeSelect").value;
-  // fix 4: say so if the camera never starts
-  setTimeout(() => {
-    if (video.elt.readyState < 2) document.getElementById("nocam").classList.remove("hidden");
-  }, 6000);
-  video.elt.addEventListener("playing", () => document.getElementById("nocam").classList.add("hidden"));
-  overlay = createGraphics(w, h);
-  faceMesh.detectStart(video, gotFaces);
-  handPose.detectStart(video, gotHands);
 
   // Wait a moment to ensure video is ready
 
@@ -96,7 +98,6 @@ function setup() {
   };
 
   predictor.load(modelDetailsFM, modelLoaded);
-  setTimeout(updatePixelBuffer, 500);
 
   classifier = ml5.neuralNetwork(optionsHP);
   const modelDetailsHP = {
@@ -105,10 +106,31 @@ function setup() {
     weights: "./hp-weights/model.weightsHP.bin",
   };
   classifier.load(modelDetailsHP, modelLoaded);
+
+  overlay = createGraphics(w, h);
+  if (!waitForStart || startAsked) startCamera();
+  if (waitForStart) window.parent.postMessage({ hatsizer: "ready" }, "*"); // models loaded, camera still off
+}
+
+// The camera and the two trackers on it (fix 10: separate from setup, so ?wait can hold it back)
+function startCamera() {
+  if (video) return;
+  video = createCapture(VIDEO);
+  video.size(1280, 960);
+  video.hide();
+  // fix 4: say so if the camera never starts
+  setTimeout(() => {
+    if (video.elt.readyState < 2) document.getElementById("nocam").classList.remove("hidden");
+  }, 6000);
+  video.elt.addEventListener("playing", () => document.getElementById("nocam").classList.add("hidden"));
+  faceMesh.detectStart(video, gotFaces);
+  handPose.detectStart(video, gotHands);
+  setTimeout(updatePixelBuffer, 500);
 }
 
 function draw() {
   clear();
+  if (!video || !pixelBuffer) return; // fix 10: nothing to draw until the camera starts
   const step3Visible = !document
     .getElementById("step3")
     .classList.contains("hidden");
