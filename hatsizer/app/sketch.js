@@ -19,8 +19,9 @@
 //      into the app once the camera has played a second and face tracking has run smoothly.
 //  12. (Dec 2026) A thumbs up, held for THUMBS_HOLD ms, takes the scan. The gesture model has no
 //      thumbs up, so it's found from the hand's points (thumb up, other fingers curled) and wins over
-//      the model while held. The gestures are listed small in the corner of the camera box; I and the
-//      Gestures button show or hide that list instead of opening the full-page guide.
+//      the model while held. The gestures are listed in the page's top left corner; I and the Gestures
+//      button show or hide that list instead of opening the full-page guide. Embedded (?wait), the
+//      portfolio shows a copy in its own corner, kept in step by {hatsizer: "hold" | "legend"} messages.
 let w, h;
 let video;
 let faceMesh;
@@ -58,6 +59,7 @@ let labelHP = "";
 // fix 10: ?wait holds the camera until the embedding page asks. The message can arrive before the
 // models finish loading, so it's remembered here and acted on in setup()
 const waitForStart = new URLSearchParams(location.search).has("wait");
+if (waitForStart) document.documentElement.classList.add("embedded"); // fix 12: the portfolio shows the gestures list
 let startAsked = false;
 window.addEventListener("message", (e) => {
   if (e.source !== window.parent || e.data?.hatsizer !== "start" || startAsked) return;
@@ -149,7 +151,7 @@ function fitCanvas() {
 
 // fix 12: thumbs up to scan
 const THUMBS_HOLD = 800; // ms
-let thumbsSince = 0, thumbsFired = false;
+let thumbsSince = 0, thumbsFired = false, lastHold = 0;
 function isThumbsUp(k) {
   if (!k || k.length < 21) return false;
   const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -169,6 +171,8 @@ function checkThumbsUp() {
   else { thumbsSince = 0; thumbsFired = false; }
   const hold = thumbsSince ? Math.min(1, (now - thumbsSince) / THUMBS_HOLD) : 0;
   document.getElementById("legend")?.style.setProperty("--hold", hold);
+  if (waitForStart && hold !== lastHold) window.parent.postMessage({ hatsizer: "hold", value: hold }, "*");
+  lastHold = hold;
   const onStep1 = !document.getElementById("step1").classList.contains("hidden");
   if (hold >= 1 && !thumbsFired && onStep1) {
     thumbsFired = true; // once per thumbs up: lower it and raise it again for another scan
