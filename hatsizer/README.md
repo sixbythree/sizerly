@@ -22,7 +22,7 @@ npx serve .          # or: python3 -m http.server
 | ☝️ One finger up | Full colour |
 | ✌️ Two fingers up | 2-colour |
 | 👌 Three fingers up | 3-colour |
-| 🖖 Four fingers up | Multi-colour |
+| 🤘 Rock on | Multi-colour |
 | 🖐️ Open hand | Less pixelated |
 | ✊ Closed hand | More pixelated |
 | `S` key | Start the scan |
