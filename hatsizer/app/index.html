@@ -44,13 +44,18 @@
       #intro .guide { opacity: 0; }
       #intro.guiding .logo { opacity: 0; }
       #intro.guiding .guide { opacity: 1; }
-      #intro.leaving { background: transparent; transition: background-color 0.6s ease; }
+      /* Leaving: the yellow fades as its own layer (opacity runs off the main thread, which the
+         trackers keep busy just then), and the list moves by transform only */
+      #intro.leaving { background: transparent; }
+      #intro.leaving::before { content: ""; position: absolute; inset: 0; background: #fdca5c; animation: intro-clear 0.6s ease forwards; }
+      @keyframes intro-clear { to { opacity: 0; } }
+      #legend-intro { will-change: transform; }
       /* The intro's gestures list: the corner list (#legend) drawn larger. Sized in em, so scaled down to
-         14px it lands exactly on the corner list */
-      #legend-intro { margin: 0; padding: 1em 1.43em; display: grid; grid-template-columns: auto auto; column-gap: 1.71em; row-gap: 0.14em; align-items: center; font-size: 26px; line-height: 1.45; text-align: left; background: rgb(255 255 255 / 0.55); border-radius: 1.14em; }
+         14px it lands exactly on the corner list (and on the portfolio's copy, which has the same sizes) */
+      #legend-intro { margin: 0; padding: 1.143em 1.571em; display: grid; grid-template-columns: auto auto; column-gap: 2em; row-gap: 0.143em; align-items: center; font-size: 26px; line-height: 1.45; text-align: left; background: rgb(255 255 255 / 0.55); border-radius: 1.286em; }
       #legend-intro dt { margin: 0; font-weight: 700; white-space: nowrap; }
       #legend-intro dt.key { font-family: ui-monospace, Menlo, monospace; font-weight: 400; }
-      #legend-intro dd { margin: 0; }
+      #legend-intro dd { margin: 0; white-space: nowrap; }
       html.intro #legend { opacity: 0; }
       #intro .guide .back { display: none; }
       @keyframes intro-up { to { opacity: 1; transform: none; } }
@@ -58,12 +63,12 @@
       @keyframes intro-write { to { clip-path: inset(0 0 0 0); } }
       @media (prefers-reduced-motion: reduce) { #intro * { animation-duration: 0.01s !important; animation-delay: 0s !important; } }
       /* fix 12: the gestures key, top left of the page. The 👍 row fills while a thumbs up is held */
-      #legend { position: fixed; top: 24px; left: 24px; z-index: 2; margin: 0; padding: 14px 20px; display: grid; grid-template-columns: auto auto; column-gap: 24px; row-gap: 2px; align-items: center; font-size: 14px; line-height: 1.45; text-align: left; background: rgb(255 255 255 / 0.55); border-radius: 16px; transition: opacity 0.25s ease; }
+      #legend { position: fixed; top: 24px; left: 24px; z-index: 2; margin: 0; padding: 16px 22px; display: grid; grid-template-columns: auto auto; column-gap: 28px; row-gap: 2px; align-items: center; font-size: 14px; line-height: 1.45; text-align: left; background: rgb(255 255 255 / 0.55); border-radius: 18px; transition: opacity 0.25s ease; }
       html.embedded #legend { display: none; }
       #legend.hidden { display: grid; opacity: 0; pointer-events: none; }
       #legend dt { margin: 0; font-weight: 700; white-space: nowrap; }
       #legend dt.key { font-family: ui-monospace, Menlo, monospace; font-weight: 400; }
-      #legend dd { margin: 0; }
+      #legend dd { margin: 0; white-space: nowrap; }
       #legend dd.thumbs { background: linear-gradient(90deg, rgb(37 99 235 / 0.25) calc(var(--hold, 0) * 100%), transparent 0); border-radius: 4px; padding: 0 3px; margin-left: -3px; }
       #nocam { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2rem; font-size: 14px; line-height: 1.4; }
     </style>

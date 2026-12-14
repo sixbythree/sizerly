@@ -221,10 +221,18 @@ function endIntro(intro, guide) {
   };
   intro.classList.add("leaving");
   if (waitForStart) {
+    // The portfolio answers {hatsizer: "key-took"} in the same frame it shows its copy here, and only
+    // then does this one go, so the list never blinks. No answer (no room for it there): it fades out
     const { left, top, width, height } = from;
+    const took = (e) => {
+      if (e.data?.hatsizer !== "key-took") return;
+      removeEventListener("message", took);
+      guide.style.visibility = "hidden";
+    };
+    addEventListener("message", took);
     window.parent.postMessage({ hatsizer: "intro-end", rect: { left, top, width, height } }, "*");
-    requestAnimationFrame(() => (guide.style.visibility = "hidden"));
-    return setTimeout(done, 700);
+    setTimeout(() => { if (guide.style.visibility !== "hidden") { guide.style.transition = "opacity 0.4s ease"; guide.style.opacity = "0"; } }, 200);
+    return setTimeout(() => { removeEventListener("message", took); done(); }, 700);
   }
   const to = document.getElementById("legend").getBoundingClientRect();
   guide.style.transformOrigin = "0 0";
