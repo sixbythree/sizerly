@@ -50,6 +50,13 @@
       @keyframes intro-fade { to { opacity: 1; } }
       @keyframes intro-write { to { clip-path: inset(0 0 0 0); } }
       @media (prefers-reduced-motion: reduce) { #intro * { animation-duration: 0.01s !important; animation-delay: 0s !important; } }
+      /* fix 12: the gestures key, top left in the camera box. The 👍 row fills while a thumbs up is held */
+      #legend { position: absolute; top: 10px; left: 10px; z-index: 2; margin: 0; padding: 8px 10px; display: grid; grid-template-columns: auto auto; column-gap: 14px; row-gap: 1px; align-items: center; font-size: 12px; line-height: 1.35; text-align: left; background: rgb(255 255 255 / 0.72); border-radius: 8px; backdrop-filter: blur(4px); transition: opacity 0.25s ease; }
+      #legend.hidden { display: grid; opacity: 0; pointer-events: none; }
+      #legend dt { margin: 0; font-weight: 700; white-space: nowrap; }
+      #legend dt.key { font-family: ui-monospace, Menlo, monospace; font-weight: 400; }
+      #legend dd { margin: 0; }
+      #legend dd.thumbs { background: linear-gradient(90deg, rgb(37 99 235 / 0.25) calc(var(--hold, 0) * 100%), transparent 0); border-radius: 4px; padding: 0 3px; margin-left: -3px; }
       #nocam { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2rem; font-size: 14px; line-height: 1.4; }
     </style>
   </head>
@@ -70,16 +77,22 @@
 
       <div id="step1">
         <div id="canvas-wrapper" class="scan-container">
+          <!-- fix 12: the gestures, small in the corner of the camera box (I or Gestures hides it) -->
+          <dl id="legend">
+            <dt>☝️ One finger up</dt><dd>Full Color Mode</dd>
+            <dt>✌️ Two fingers up</dt><dd>2-Color Mode</dd>
+            <dt>👌 Three fingers up</dt><dd>3-Color Mode</dd>
+            <dt>🖖 Four fingers up</dt><dd>Multi-Color Mode</dd>
+            <dt>🖐️ Open hand</dt><dd>No Pixelation</dd>
+            <dt>✊ Closed hand</dt><dd>Total Pixelation</dd>
+            <dt class="thumbs">👍 Thumbs up</dt><dd class="thumbs">Hold to Scan</dd>
+            <dt class="key">(S)</dt><dd>Start Scan</dd>
+          </dl>
           <p id="nocam" class="hidden">The camera didn't start. Allow camera access for this page, or close other apps using it, then reload.</p>
         </div>
         <div class="keys-row">
           <button onclick="startScan(); captureSnapshot();">Start Scan</button>
-          <button onclick="toggleGestures()">Gestures</button>
-        </div>
-        <div class="keys">
-          <p>Press I to show instructions</p>
-          <p>Press S to Start Scan</p>
-          <p>Press R to Reset Scan</p>
+          <button onclick="toggleLegend()">Gestures</button>
         </div>
       </div>
 
@@ -92,8 +105,9 @@
           <dt><span>🖖</span>Four fingers up</dt><dd>Multi-Color Mode</dd>
           <dt><span>🖐️</span>Open hand</dt><dd>No Pixelation</dd>
           <dt><span>✊</span>Closed hand</dt><dd>Total Pixelation</dd>
+          <dt><span>👍</span>Thumbs up</dt><dd>Hold to scan</dd>
           <dt class="key">(S)</dt><dd>Start Scan</dd>
-          <dt class="key">(I)</dt><dd>Show/Hide Instructions</dd>
+          <dt class="key">(I)</dt><dd>Show/Hide Gestures</dd>
         </dl>
         <button class="back" onclick="toggleGestures()">Back to the scan</button>
       </div>
@@ -124,6 +138,7 @@
       <script src="sketch.js"></script>
       <script>
         // The button does what the I key does; Back returns to the scan
+        function toggleLegend() { document.getElementById("legend").classList.toggle("hidden"); }
         function toggleGestures() {
           document.getElementById("step1").classList.toggle("hidden");
           document.getElementById("instructions").classList.toggle("hidden");

@@ -17,6 +17,10 @@
 //  11. (Dec 2026) An opening covers the first choppy seconds while the camera and trackers warm up:
 //      the HatSizer by sizerly logo, then the gestures guide for at least 3 seconds, then it fades
 //      into the app once the camera has played a second and face tracking has run smoothly.
+//  12. (Dec 2026) A thumbs up, held for THUMBS_HOLD ms, takes the scan. The gesture model has no
+//      thumbs up, so it's found from the hand's points (thumb up, other fingers curled) and wins over
+//      the model while held. The gestures are listed small in the corner of the camera box; I and the
+//      Gestures button show or hide that list instead of opening the full-page guide.
 let w, h;
 let video;
 let faceMesh;
@@ -141,6 +145,36 @@ function fitCanvas() {
   w = el.offsetWidth; h = el.offsetHeight;
   resizeCanvas(w, h);
   overlay = createGraphics(w, h);
+}
+
+// fix 12: thumbs up to scan
+const THUMBS_HOLD = 800; // ms
+let thumbsSince = 0, thumbsFired = false;
+function isThumbsUp(k) {
+  if (!k || k.length < 21) return false;
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const size = d(k[0], k[9]); // wrist to middle knuckle
+  if (!size) return false;
+  // The thumb points up: its tip well above its base, more up than sideways
+  const up = k[2].y - k[4].y, side = Math.abs(k[4].x - k[2].x);
+  if (up < 0.6 * size || side > up) return false;
+  // ...and it's the top of the hand
+  for (const i of [5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20]) if (k[i].y < k[4].y + 0.15 * size) return false;
+  // The other four fingers are curled: each tip folded back near its knuckle
+  return [[8, 5], [12, 9], [16, 13], [20, 17]].every(([t, m]) => d(k[t], k[m]) < 0.6 * size);
+}
+function checkThumbsUp() {
+  const now = millis();
+  if (hands.length && isThumbsUp(hands[0].keypoints)) thumbsSince ||= now;
+  else { thumbsSince = 0; thumbsFired = false; }
+  const hold = thumbsSince ? Math.min(1, (now - thumbsSince) / THUMBS_HOLD) : 0;
+  document.getElementById("legend")?.style.setProperty("--hold", hold);
+  const onStep1 = !document.getElementById("step1").classList.contains("hidden");
+  if (hold >= 1 && !thumbsFired && onStep1) {
+    thumbsFired = true; // once per thumbs up: lower it and raise it again for another scan
+    startScan();
+    captureSnapshot();
+  }
 }
 
 // fix 11: the opening. Times in ms
@@ -419,6 +453,7 @@ function showSize() {
 function gotHands(results) {
   hands = results;
   if (hands.length === 0) labelHP = ""; // fix 2
+  checkThumbsUp(); // fix 12
 
   // Only classify if not already classifying and at least one hand detected
   if (!classifying && hands.length > 0) {
@@ -491,7 +526,7 @@ function gotResultsFM(results) {
 
 function gotResultsHP(results) {
   // Store and display the classification result
-  labelHP = results[0].label;
+  labelHP = thumbsSince ? "" : results[0].label; // fix 12: a held thumbs up isn't also a gesture
   console.log(labelHP);
 
   // Reset flag so the next fresh detection can be classified
@@ -693,11 +728,7 @@ function captureFullPage() {
 // }
 
 function keyPressed() {
-  if (key.toLowerCase() === "i") {
-    const instructions = document.getElementById("instructions");
-    step1.classList.toggle("hidden");
-    instructions.classList.toggle("hidden");
-  }
+  if (key.toLowerCase() === "i") toggleLegend(); // fix 12: the corner list, not the full-page guide
 
   if (key.toLowerCase() === "s") {
     startScan();
