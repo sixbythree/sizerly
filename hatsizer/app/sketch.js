@@ -118,6 +118,7 @@ function setup() {
 // The camera and the two trackers on it (fix 10: separate from setup, so ?wait can hold it back)
 function startCamera() {
   if (video) return;
+  fitCanvas();
   video = createCapture(VIDEO);
   video.size(1280, 960);
   video.hide();
@@ -130,6 +131,16 @@ function startCamera() {
   handPose.detectStart(video, gotHands);
   setTimeout(updatePixelBuffer, 500);
   playIntro();
+}
+
+// fix 10: a preloaded app can load while hidden, when the camera box measures 0×0; measure it again
+// once it's shown (when the camera starts, and on any frame while it's still 0)
+function fitCanvas() {
+  const el = document.getElementById("canvas-wrapper");
+  if (!el.offsetWidth || (el.offsetWidth === w && el.offsetHeight === h)) return;
+  w = el.offsetWidth; h = el.offsetHeight;
+  resizeCanvas(w, h);
+  overlay = createGraphics(w, h);
 }
 
 // fix 11: the opening. Times in ms
@@ -164,7 +175,8 @@ function playIntro() {
 
 function draw() {
   clear();
-  if (!video || !pixelBuffer || !pixelBuffer.width) return; // fix 10: nothing to draw until the camera starts
+  if (!w) fitCanvas();
+  if (!video || !pixelBuffer || !pixelBuffer.width || !w) return; // fix 10: nothing to draw until the camera starts
   const step3Visible = !document
     .getElementById("step3")
     .classList.contains("hidden");
