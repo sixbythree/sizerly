@@ -144,6 +144,9 @@ function playIntro() {
   guide.id = "instructions-intro";
   guide.classList.remove("hidden");
   intro.querySelector(".guide").append(guide);
+  // Centred on the camera box, not the window: the portfolio shows a cropped square around it
+  const r = document.getElementById("canvas-wrapper").getBoundingClientRect();
+  intro.style.setProperty("--cy", r.top + r.height / 2 + "px");
   intro.classList.remove("hidden");
   video.elt.addEventListener("playing", () => { playingAt = millis(); faceRuns = 0; }, { once: true });
   const t0 = millis();
@@ -161,7 +164,7 @@ function playIntro() {
 
 function draw() {
   clear();
-  if (!video || !pixelBuffer) return; // fix 10: nothing to draw until the camera starts
+  if (!video || !pixelBuffer || !pixelBuffer.width) return; // fix 10: nothing to draw until the camera starts
   const step3Visible = !document
     .getElementById("step3")
     .classList.contains("hidden");
@@ -592,6 +595,7 @@ function captureSnapshot() {
 function updatePixelBuffer() {
   const pw = video.width * pixelScale;
   const ph = video.height * pixelScale;
+  if (!pw || !ph) return setTimeout(updatePixelBuffer, 500); // the camera has no size yet
   pixelBuffer = createGraphics(pw, ph);
   pixelBuffer.pixelDensity(1); // fix 6: on Retina screens the buffer was 2×, so only its top-left quarter got the colour effect
 }
