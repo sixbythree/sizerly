@@ -15,8 +15,9 @@
 //      that embeds it sends {hatsizer: "start"}. The portfolio preloads it this way while its video
 //      plays, so "Try it" starts at once, and nobody gets a camera prompt they didn't ask for.
 //  11. (Dec 2026) An opening covers the first choppy seconds while the camera and trackers warm up:
-//      the HatSizer by sizerly logo, then the gestures guide for at least 3 seconds, then it fades
-//      into the app once the camera has played a second and face tracking has run smoothly.
+//      the HatSizer by sizerly logo, then the gestures list, large, for at least 3 seconds. Once the
+//      camera has played a second and face tracking has run smoothly, the list slides into the top
+//      left corner (where it stays) and the app shows. The list stays hidden until then.
 //  12. (Dec 2026) A thumbs up, held for THUMBS_HOLD ms, takes the scan. The gesture model has no
 //      thumbs up, so it's found from the hand's points (thumb up, other fingers curled) and wins over
 //      the model while held. The gestures are listed in the page's top left corner; I and the Gestures
@@ -188,11 +189,12 @@ const INTRO_MAX = 15000;  // fade out by now whatever happens (the no-camera mes
 let faceRuns = 0, playingAt = 0;
 function playIntro() {
   const intro = document.getElementById("intro");
-  const guide = document.getElementById("instructions").cloneNode(true);
-  guide.removeAttribute("id");
-  guide.id = "instructions-intro";
+  // The guide is the corner list itself, shown large; when the app is ready it shrinks into the corner
+  const guide = document.getElementById("legend").cloneNode(true);
+  guide.id = "legend-intro";
   guide.classList.remove("hidden");
   intro.querySelector(".guide").append(guide);
+  document.documentElement.classList.add("intro"); // keeps the real corner list hidden until then
   // Centred on the camera box, not the window: the portfolio shows a cropped square around it
   const r = document.getElementById("canvas-wrapper").getBoundingClientRect();
   intro.style.setProperty("--cy", r.top + r.height / 2 + "px");
@@ -203,12 +205,32 @@ function playIntro() {
   const check = () => {
     const now = millis();
     const smooth = playingAt && now - playingAt > 1000 && faceRuns >= 15;
-    if ((now - t0 >= INTRO_LOGO + INTRO_GUIDE && smooth) || now - t0 >= INTRO_MAX) {
-      intro.classList.add("gone");
-      setTimeout(() => intro.remove(), 700);
-    } else setTimeout(check, 200);
+    if ((now - t0 >= INTRO_LOGO + INTRO_GUIDE && smooth) || now - t0 >= INTRO_MAX) endIntro(intro, guide);
+    else setTimeout(check, 200);
   };
   check();
+}
+// The list slides from the middle to the top left corner while the yellow behind it fades away.
+// Embedded, the corner is in the portfolio's page, outside this frame: it gets the list's place
+// ({hatsizer: "intro-end", rect}) and slides its own copy from there, and this one steps aside
+function endIntro(intro, guide) {
+  const from = guide.getBoundingClientRect();
+  const done = () => {
+    document.documentElement.classList.remove("intro");
+    setTimeout(() => intro.remove(), 50);
+  };
+  intro.classList.add("leaving");
+  if (waitForStart) {
+    const { left, top, width, height } = from;
+    window.parent.postMessage({ hatsizer: "intro-end", rect: { left, top, width, height } }, "*");
+    requestAnimationFrame(() => (guide.style.visibility = "hidden"));
+    return setTimeout(done, 700);
+  }
+  const to = document.getElementById("legend").getBoundingClientRect();
+  guide.style.transformOrigin = "0 0";
+  guide.style.transition = "transform 0.7s cubic-bezier(.4,0,.2,1)";
+  guide.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`;
+  setTimeout(done, 720);
 }
 
 function draw() {

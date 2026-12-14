@@ -44,7 +44,14 @@
       #intro .guide { opacity: 0; }
       #intro.guiding .logo { opacity: 0; }
       #intro.guiding .guide { opacity: 1; }
-      #intro .guide #instructions-intro { margin: 0; }
+      #intro.leaving { background: transparent; transition: background-color 0.6s ease; }
+      /* The intro's gestures list: the corner list (#legend) drawn larger. Sized in em, so scaled down to
+         14px it lands exactly on the corner list */
+      #legend-intro { margin: 0; padding: 1em 1.43em; display: grid; grid-template-columns: auto auto; column-gap: 1.71em; row-gap: 0.14em; align-items: center; font-size: 26px; line-height: 1.45; text-align: left; background: rgb(255 255 255 / 0.55); border-radius: 1.14em; }
+      #legend-intro dt { margin: 0; font-weight: 700; white-space: nowrap; }
+      #legend-intro dt.key { font-family: ui-monospace, Menlo, monospace; font-weight: 400; }
+      #legend-intro dd { margin: 0; }
+      html.intro #legend { opacity: 0; }
       #intro .guide .back { display: none; }
       @keyframes intro-up { to { opacity: 1; transform: none; } }
       @keyframes intro-fade { to { opacity: 1; } }
